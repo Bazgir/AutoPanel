@@ -794,7 +794,7 @@ public class MainActivity extends Activity {
             p.addView(ui.title("Connecting to " + (waitingFor == null ? "your phone" : waitingFor)));
             note(p, "This can take a minute the first time. Unlock the phone and say yes if it asks anything.");
             ProgressBar b = new ProgressBar(this);
-            b.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ui.dark ? Ui.ACCENT : 0xffb36b00));
+            b.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ui.STRONG));
             LinearLayout.LayoutParams q = ui.lp(56, 56, 0, 0, 20);
             q.gravity = Gravity.LEFT;
             p.addView(b, q);
@@ -1053,6 +1053,14 @@ public class MainActivity extends Activity {
         if (t != AUTO) return t == DARK;
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         return h >= 18 || h < 7;
+    }
+
+    /** Rebuilds everything in the new colours without losing the place on the page. */
+    void setColor(String key, int i) {
+        prefs.edit().putInt(key, i).commit();
+        final int y = content.getChildCount() > 0 ? content.getChildAt(0).getScrollY() : 0;
+        applyTheme();
+        content.post(new Runnable() { @Override public void run() { if (content.getChildCount() > 0) content.getChildAt(0).scrollTo(0, y); } });
     }
 
     void setTheme2(int t) { prefs.edit().putInt("theme", t).apply(); applyTheme(); }

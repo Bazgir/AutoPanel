@@ -110,7 +110,7 @@ final class Setup {
         r.addView(a.ui.button("Restart or power off", false, new View.OnClickListener() { @Override public void onClick(View v) { a.powerMenu(); } }), a.ui.lp(0, 68, 1, 0, 0));
         l.addView(r, a.ui.lp(-1, -2, 0, 0, 12));
         open(l, "Wi-Fi", "Networks and passwords", MainActivity.WIFI);
-        open(l, "Screen", "Brightness, size (DPI), colours, rotation", MainActivity.SCREEN);
+        open(l, "Screen", "Brightness, colours, size (DPI), rotation, sleep in the car", MainActivity.SCREEN);
         open(l, "Sound", "Volume", MainActivity.SOUND);
         open(l, "Android Auto picture", "Size (DPI), sharpness, smoothness", MainActivity.PICTURE);
         open(l, "Security", global(Settings.Global.ADB_ENABLED, 0) != 0 ? "USB debugging is on" : "Safety check, blocked apps, USB", MainActivity.SECURITY);
@@ -137,6 +137,10 @@ final class Setup {
         choice(l, new String[]{"Dark at night", "Light", "Dark"}, a.prefs.getInt("theme", MainActivity.DARK), new Pick() {
             @Override public void at(int i) { a.setTheme2(i); }
         });
+        a.heading(l, "Button colour");
+        swatches(l, Palette.ACCENTS, "accent", Palette.accent(a));
+        a.heading(l, "Background");
+        swatches(l, Palette.GROUNDS, "ground", Palette.ground(a));
         a.heading(l, "Rotation");
         int rot = system(Settings.System.USER_ROTATION, 0);
         choice(l, new String[]{"As I hold it", "Always wide", "Always tall"}, a.rotates() ? 0 : rot == 1 || rot == 3 ? 1 : 2, new Pick() {
@@ -172,6 +176,21 @@ final class Setup {
             @Override public void to(boolean on) { Settings.Global.putInt(a.getContentResolver(), Settings.Global.STAY_ON_WHILE_PLUGGED_IN, on ? 7 : 0); }
         });
         return a.ui.scroll(l);
+    }
+
+    /** Three in a row, so the names fit at every size and way the tablet is held. */
+    private void swatches(LinearLayout l, String[] names, final String key, int now) {
+        LinearLayout r = null;
+        for (int i = 0; i < names.length; i++) {
+            final int n = i;
+            if (i % 3 == 0) { r = a.ui.row(); a.add(l, r); }
+            boolean accent = key.equals("accent");
+            int[] c = accent ? Palette.accentColors(i) : Palette.groundColors(i, a.ui.dark);
+            r.addView(a.ui.swatch(names[i], c[0], accent ? c[1] : a.ui.INK, i == now, new View.OnClickListener() {
+                @Override public void onClick(View v) { a.setColor(key, n); }
+            }), a.ui.lp(0, 64, 1, i % 3 == 0 ? 0 : 10, 0));
+        }
+        for (int i = names.length; i % 3 != 0; i++) r.addView(new View(a), a.ui.lp(0, 64, 1, 10, 0));
     }
 
     /** What Android's own "Display size" does. 0 goes back to the tablet's normal size. */

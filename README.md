@@ -1,6 +1,6 @@
 # AutoPanel OS
 
-Turns a Lenovo Tab M10 HD Gen 2 (TB-X306X) into an Android Auto screen for the car: a very light Android 11 with its own launcher, files, settings and updates. Launcher 3.3, system 3.0.
+Turns a Lenovo Tab M10 HD Gen 2 (TB-X306X) into an Android Auto screen for the car: a very light Android 11 with its own launcher, files, settings and updates. Launcher 3.4, system 3.0.
 
 ## Updating a tablet
 
@@ -8,12 +8,14 @@ Turns a Lenovo Tab M10 HD Gen 2 (TB-X306X) into an Android Auto screen for the c
 
     https://raw.githubusercontent.com/Bazgir/AutoPanel/main/update/
 
+The previous update file stays there for one version, because GitHub can serve the old list for some minutes.
+
 To publish a new version: run `ap/make-update.sh`, copy the `.apu` and `autopanel-latest.json` it makes to `update/`, and push.
 
 ## Source
 
 
-- `ap/`: the launcher. `ap/build.sh` compiles it. `ap/make-update.sh 3.4 11` makes an update file and `autopanel-latest.json` for the tablet's update page. The code number must rise each time.
+- `ap/`: the launcher. `ap/build.sh` compiles it. `ap/make-update.sh 3.5 12` makes an update file and `autopanel-latest.json` for the tablet's update page. The code number must rise each time.
 - `link/`: Open Headunit 4.2.2 without its own screens. `link/manifest.py` points its main screen at `Home.java`, and `Seed.java` sets it up on first start. It takes commands only from apps signed with the same key. The rest of the app is unmodified; its source is https://github.com/andreknieriem/open-headunit, tag `v.4.2.2` (AGPL-3.0). `link/build.sh` needs `apktool.jar` 2.12.1 and `x/`, made with `java -jar apktool.jar d -s -o x ../rom/oh.apk`.
 - `ovl/`: system overlay: no USB question, no lock screen. `ovl/build.sh` needs `fw.apk`, a copy of `/system/framework/framework-res.apk`.
 - `rom/build-rom.sh` builds image 1.0 as root on Linux from:

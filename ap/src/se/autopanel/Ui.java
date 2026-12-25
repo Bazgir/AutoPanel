@@ -17,7 +17,8 @@ import android.widget.TextView;
 
 /** Small view factory. Everything is plain views, so there are no bitmaps to keep in memory. */
 final class Ui {
-    static final int ACCENT = 0xffffb454, ON_ACCENT = 0xff221500;
+    /** STRONG is the accent for thin parts such as sliders, which need more contrast on a light background. */
+    final int ACCENT, ON_ACCENT, STRONG;
     final int BG, PANEL, RAISED, INK, MUTED, RIPPLE;
     final boolean dark;
     static final int MATCH = -1, WRAP = -2;
@@ -28,9 +29,13 @@ final class Ui {
         this.c = c;
         this.dark = dark;
         d = c.getResources().getDisplayMetrics().density;
-        BG = dark ? 0xff12171a : 0xffeef1f0;
-        PANEL = dark ? 0xff1c2428 : 0xffffffff;
-        RAISED = dark ? 0xff2b363b : 0xffdde4e2;
+        int[] a = Palette.accentColors(Palette.accent(c)), g = Palette.groundColors(Palette.ground(c), dark);
+        ACCENT = a[0];
+        ON_ACCENT = a[1];
+        STRONG = dark ? a[0] : a[2];
+        BG = g[0];
+        PANEL = g[1];
+        RAISED = g[2];
         INK = dark ? 0xfff1f4f3 : 0xff141a1c;
         MUTED = dark ? 0xffa3b0b3 : 0xff525f64;
         RIPPLE = dark ? 0x33ffffff : 0x22000000;
@@ -82,6 +87,20 @@ final class Ui {
         return p;
     }
 
+    /** A colour to choose: a filled field with its name, ringed when it is the one in use. */
+    TextView swatch(String name, int fill, int ink, boolean on, View.OnClickListener l) {
+        TextView t = text(on ? "\u2713 " + name : name, 17, ink);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setContentDescription(on ? name + ", in use" : name);
+        GradientDrawable g = shape(fill, 10);
+        g.setStroke(dp(on ? 3 : 1), on ? INK : MUTED);
+        t.setBackground(press(g));
+        t.setOnClickListener(l);
+        return t;
+    }
+
     TextView button(CharSequence s, boolean primary, View.OnClickListener l) {
         TextView b = text(s, 19, primary ? ON_ACCENT : INK);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -128,8 +147,8 @@ final class Ui {
         s.setMinHeight(dp(56));
         s.setMinWidth(dp(76));
         int[][] st = {{android.R.attr.state_checked}, {}};
-        s.setThumbTintList(new ColorStateList(st, new int[]{ACCENT, dark ? 0xffb9c4c6 : 0xff7b888c}));
-        s.setTrackTintList(new ColorStateList(st, new int[]{0x99ffb454, 0x668a979b}));
+        s.setThumbTintList(new ColorStateList(st, new int[]{STRONG, dark ? 0xffb9c4c6 : 0xff7b888c}));
+        s.setTrackTintList(new ColorStateList(st, new int[]{0x99000000 | STRONG & 0xffffff, 0x668a979b}));
         s.setScaleX(1.3f);
         s.setScaleY(1.3f);
         s.setOnCheckedChangeListener(l);
@@ -161,8 +180,8 @@ final class Ui {
         b.setMax(max);
         b.setProgress(value);
         b.setMinimumHeight(dp(56));
-        b.setProgressTintList(ColorStateList.valueOf(dark ? ACCENT : 0xffb36b00));
-        b.setThumbTintList(ColorStateList.valueOf(dark ? ACCENT : 0xffb36b00));
+        b.setProgressTintList(ColorStateList.valueOf(STRONG));
+        b.setThumbTintList(ColorStateList.valueOf(STRONG));
         b.setProgressBackgroundTintList(ColorStateList.valueOf(MUTED));
         b.setPadding(dp(20), dp(18), dp(20), dp(18));
         b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {

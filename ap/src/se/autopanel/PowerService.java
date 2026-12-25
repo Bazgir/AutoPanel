@@ -58,7 +58,7 @@ public class PowerService extends AccessibilityService {
             Ui ui = new Ui(this, true);
             LinearLayout l = ui.row();
             l.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
-            l.setBackground(ui.shape(0xf01c2428, 18));
+            l.setBackground(ui.shape(0xf0000000 | ui.PANEL & 0xffffff, 18));
             l.addView(ui.button("Back", false, action(GLOBAL_ACTION_BACK)), ui.lp(140, 60, 0, 0, 0));
             l.addView(ui.button("Home", true, action(GLOBAL_ACTION_HOME)), ui.lp(140, 60, 0, 8, 0));
             WindowManager.LayoutParams p = new WindowManager.LayoutParams(-2, -2,
