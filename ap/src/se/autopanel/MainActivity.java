@@ -98,6 +98,8 @@ public class MainActivity extends Activity {
     // Pairing
     long pairingUntil;
     String pairingNote;
+    boolean pairingCar;     // "Add a car" is open rather than "Add a phone"
+    CarSound car;
 
     // ------------------------------------------------------------ lifecycle
 
@@ -141,6 +143,7 @@ public class MainActivity extends Activity {
         registerReceiver(pairing, pair);
         alwaysOn = true;
         me = this;
+        car = new CarSound(this);
         if (prefs.getBoolean("asleep", false)) {
             applying = true; // CarPower says when the car is on; without it, carry on by ourselves
             handler.postDelayed(new Runnable() { @Override public void run() { if (applying && !prefs.getBoolean("asleep", false)) carStarted(); } }, 45000);
@@ -173,7 +176,8 @@ public class MainActivity extends Activity {
                 nameTablet();
                 armed = false;
                 listenForPhones();
-            }
+                car.connect(6000, 6);
+            } else if (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0) == BluetoothAdapter.STATE_TURNING_OFF) car.close();
         }
     };
     boolean alwaysOn;
@@ -185,12 +189,19 @@ public class MainActivity extends Activity {
                 // No one here asked to add a phone, so a request from outside is turned down without a question.
                 BluetoothDevice x = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
                 if (!builtIn() || x == null) return;
-                try { x.setPairingConfirmation(false); BluetoothDevice.class.getMethod("cancelPairingUserInput").invoke(x); } catch (Exception e) { Log.w(TAG, "refuse " + e); }
+                CarSound.refuse(x);
                 abortBroadcast();
+                if (listening) toast(name(x) + " wants to pair. Open Phones and tap " + (CarSound.audio(x) ? "Add a car." : "Add a phone."));
                 return;
             }
             BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
             int variant = i.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, -1);
+            if (d != null && (pairingCar || CarSound.audio(d))) {
+                BluetoothAdapter.getDefaultAdapter().cancelDiscovery();
+                choosing = pairingCar = true;
+                if (car.ask(d, variant, i.getIntExtra(BluetoothDevice.EXTRA_PAIRING_KEY, -1))) abortBroadcast();
+                return;
+            }
             if (d == null || (variant != 2 && variant != 3)) return; // 2 compares a number, 3 only asks yes or no
             try {
                 BluetoothAdapter.getDefaultAdapter().cancelDiscovery();
@@ -212,7 +223,7 @@ public class MainActivity extends Activity {
             } else if (BluetoothDevice.ACTION_FOUND.equals(a) || BluetoothDevice.ACTION_NAME_CHANGED.equals(a)) {
                 BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
                 BluetoothClass k = d == null ? null : d.getBluetoothClass();
-                if (d == null || d.getName() == null || k == null || k.getMajorDeviceClass() != BluetoothClass.Device.Major.PHONE
+                if (d == null || d.getName() == null || k == null || k.getMajorDeviceClass() != (pairingCar ? BluetoothClass.Device.Major.AUDIO_VIDEO : BluetoothClass.Device.Major.PHONE)
                         || d.getBondState() != BluetoothDevice.BOND_NONE || nearby.contains(d)) return;
                 nearby.add(d);
                 refresh(PHONES);
@@ -221,7 +232,13 @@ public class MainActivity extends Activity {
             } else if (BluetoothDevice.ACTION_BOND_STATE_CHANGED.equals(a)) {
                 BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
                 int now = i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, 0);
-                if (d != null && now == BluetoothDevice.BOND_BONDED && isPairing()) {
+                if (now != BluetoothDevice.BOND_BONDING) car.dismiss();
+                if (d != null && now == BluetoothDevice.BOND_BONDED && isPairing() && pairingCar && !CarSound.phone(d)) {
+                    stopPairing();
+                    toast(name(d) + " is added");
+                    car.added(d);
+                    show(PHONES);
+                } else if (d != null && now == BluetoothDevice.BOND_BONDED && isPairing()) {
                     stopPairing();
                     show(HOME);
                     waitingFor = name(d);
@@ -255,6 +272,7 @@ public class MainActivity extends Activity {
         f.addAction(BluetoothDevice.ACTION_NAME_CHANGED);
         f.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
         f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
+        f.addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
         f.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
         f.addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION);
         f.addAction(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION);
@@ -275,6 +293,7 @@ public class MainActivity extends Activity {
         if (alwaysOn) { unregisterReceiver(always); unregisterReceiver(pairing); getApplicationContext().unregisterComponentCallbacks(turning); }
         handler.removeCallbacksAndMessages(null);
         if (me == this) me = null;
+        if (car != null) car.close();
         super.onDestroy();
     }
 
@@ -566,6 +585,7 @@ public class MainActivity extends Activity {
         BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
         if (a == null || !a.isEnabled()) return l;
         for (BluetoothDevice d : a.getBondedDevices()) {
+            if (car.isCar(d)) continue;
             BluetoothClass k = d.getBluetoothClass();
             if (k == null || k.getMajorDeviceClass() == BluetoothClass.Device.Major.PHONE
                     || k.getMajorDeviceClass() == BluetoothClass.Device.Major.UNCATEGORIZED) l.add(d);
@@ -573,7 +593,7 @@ public class MainActivity extends Activity {
         return l;
     }
 
-    String name(BluetoothDevice d) { return d.getName() == null ? "the phone" : d.getName(); }
+    String name(BluetoothDevice d) { return d.getName() == null ? (CarSound.audio(d) ? "the car" : "the phone") : d.getName(); }
 
     boolean dongle() {
         UsbManager m = (UsbManager) getSystemService(USB_SERVICE);
@@ -590,22 +610,22 @@ public class MainActivity extends Activity {
 
     final Runnable pairingOver = new Runnable() { @Override public void run() { stopPairing(); refresh(PHONES); } };
 
-    void startPairing() {
+    void startPairing(boolean forCar) {
         final BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
         if (a == null) return;
         final boolean on = a.isEnabled();
         if (!on) setBluetooth(true);
         if (!wifiManager().isWifiEnabled()) wifiManager().setWifiEnabled(true);
         // The phone learns what this tablet can do while it pairs, so Android Auto has to be announced already.
-        armed = true;
-        send("ACTION_START_WIRELESS", null);
+        pairingCar = forCar;
+        if (!forCar) { armed = true; send("ACTION_START_WIRELESS", null); }
         pairingUntil = SystemClock.elapsedRealtime() + 180000;
         pairingNote = null;
         nearby.clear();
         choosing = false;
         handler.removeCallbacks(pairingOver);
         handler.postDelayed(pairingOver, 180000);
-        handler.postDelayed(new Runnable() { @Override public void run() { if (!isPairing()) return; if (!on2()) send("ACTION_START_WIRELESS", null); visible(a); find(); } boolean on2() { return on; } }, on ? 1500 : 5000);
+        handler.postDelayed(new Runnable() { @Override public void run() { if (!isPairing()) return; if (!on2() && !pairingCar) send("ACTION_START_WIRELESS", null); visible(a); find(); } boolean on2() { return on; } }, on ? 1500 : 5000);
         show(PHONES);
     }
 
@@ -613,6 +633,7 @@ public class MainActivity extends Activity {
         if (pairingUntil == 0) return;
         pairingUntil = 0;
         pairingNote = null;
+        car.dismiss();
         handler.removeCallbacks(pairingOver);
         BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
         if (a != null && a.isEnabled()) { a.cancelDiscovery(); scanMode(a, BluetoothAdapter.SCAN_MODE_CONNECTABLE, 0); }
@@ -629,7 +650,7 @@ public class MainActivity extends Activity {
     void choose(BluetoothDevice d) {
         BluetoothAdapter.getDefaultAdapter().cancelDiscovery();
         choosing = true;
-        pairingNote = "Tap Pair on " + name(d) + ".";
+        pairingNote = pairingCar ? "Waiting for " + name(d) + ". Look at the car's screen too." : "Tap Pair on " + name(d) + ".";
         if (!d.createBond()) { choosing = false; pairingNote = null; toast("Try again"); find(); }
         refresh(PHONES);
     }
@@ -817,7 +838,7 @@ public class MainActivity extends Activity {
         }
         if (failed) big(p, "Save a problem report", false, new View.OnClickListener() { @Override public void onClick(View v) { saveReport(); } });
         big(p, known.isEmpty() ? "Add a phone" : "Add another phone", known.isEmpty(), new View.OnClickListener() {
-            @Override public void onClick(View v) { startPairing(); }
+            @Override public void onClick(View v) { startPairing(false); }
         });
         if (dongle()) big(p, "Start CarPlay", true, new View.OnClickListener() {
             @Override public void onClick(View v) { send("ACTION_CHECK_USB", null); }
@@ -846,16 +867,16 @@ public class MainActivity extends Activity {
         LinearLayout l = list("Phones");
         if (isPairing()) {
             LinearLayout p = ui.panel();
-            p.addView(ui.text(pairingNote != null ? pairingNote : "Open Bluetooth on the phone and leave it open", 24, ui.INK));
+            p.addView(ui.text(pairingNote != null ? pairingNote : pairingCar ? "Choose to add a Bluetooth audio player in the car, and leave that screen open" : "Open Bluetooth on the phone and leave it open", 24, ui.INK));
             if (pairingNote == null) {
-                note(p, nearby.isEmpty() ? "Looking for your phone. It shows up here in a few seconds." : "Is this your phone? Tap it here, then tap Pair on the phone.");
+                note(p, pairingCar ? (nearby.isEmpty() ? "Looking for the car. It shows up here in a few seconds." : "Is this your car? Tap it here.") : nearby.isEmpty() ? "Looking for your phone. It shows up here in a few seconds." : "Is this your phone? Tap it here, then tap Pair on the phone.");
                 for (final BluetoothDevice d : nearby) big(p, name(d), true, new View.OnClickListener() { @Override public void onClick(View v) { choose(d); } });
-                note(p, "You can also tap AutoPanel on the phone. This is for Android phones; an iPhone needs the dongle described below.");
+                note(p, pairingCar ? "If the car searches by itself, choose AutoPanel on its screen. The car must be parked." : "You can also tap AutoPanel on the phone. This is for Android phones; an iPhone needs the dongle described below.");
             }
             big(p, "Cancel", false, new View.OnClickListener() { @Override public void onClick(View v) { stopPairing(); show(PHONES); } });
             add(l, p);
         } else {
-            TextView b = ui.button("Add a phone", true, new View.OnClickListener() { @Override public void onClick(View v) { startPairing(); } });
+            TextView b = ui.button("Add a phone", true, new View.OnClickListener() { @Override public void onClick(View v) { startPairing(false); } });
             b.setTextSize(22);
             l.addView(b, ui.lp(Ui.MATCH, 80, 0, 0, 14));
         }
@@ -872,6 +893,20 @@ public class MainActivity extends Activity {
             add(l, ui.item(name(d), null, two));
         }
         if (known.isEmpty()) add(l, ui.item("No phones yet", "Phones you add show up here.", null));
+        heading(l, "Sound in the car");
+        for (final BluetoothDevice d : car.cars()) {
+            LinearLayout two = ui.row();
+            boolean on = car.connected(d);
+            if (!on) two.addView(ui.button("Connect", true, new View.OnClickListener() {
+                @Override public void onClick(View v) { car.added(d); toast("Connecting. Choose Bluetooth audio in the car."); }
+            }));
+            two.addView(ui.button("Remove", false, new View.OnClickListener() {
+                @Override public void onClick(View v) { remove(d); }
+            }), ui.lp(Ui.WRAP, Ui.WRAP, 0, 10, 0));
+            add(l, ui.item(name(d), on ? "Connected. The sound plays in the car." : "Not connected", two));
+        }
+        if (!isPairing()) add(l, ui.item("Play through the car's speakers", "Pairs this tablet with the car as a music player. Calls stay between the phone and the car.",
+                ui.button("Add a car", true, new View.OnClickListener() { @Override public void onClick(View v) { startPairing(true); } })));
         heading(l, "Options");
         add(l, ui.item("Connect by itself", "A phone you have added connects when it comes near.", ui.toggle(prefs.getBoolean("auto", true),
                 new CompoundButton.OnCheckedChangeListener() {
@@ -890,7 +925,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton("Remove", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface x, int w) {
                         try { BluetoothDevice.class.getMethod("removeBond").invoke(d); }
-                        catch (Exception e) { Log.w(TAG, e); toast("The phone could not be removed"); }
+                        catch (Exception e) { Log.w(TAG, e); toast("It could not be removed"); }
                     }
                 }).setNegativeButton("Cancel", null).show();
     }

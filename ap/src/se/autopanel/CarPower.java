@@ -87,7 +87,11 @@ final class CarPower extends BroadcastReceiver {
         handler.removeCallbacks(sleep);
         boolean asleep = prefs.getBoolean("asleep", false);
         prefs.edit().putBoolean("carOff", false).commit();
-        if (!asleep) { if (work.isHeld()) work.release(); return; } // starting the engine, or a quick stop
+        if (!asleep) {
+            if (work.isHeld()) work.release();
+            if (MainActivity.me != null) MainActivity.me.car.connect(8000, 5);
+            return;
+        } // starting the engine, or a quick stop
         screenOn();
         wake();
     }

@@ -372,7 +372,7 @@ final class Setup {
         String fw = Settings.Global.getString(a.getContentResolver(), "autopanel_firewall");
         boolean on = fw != null && fw.contains("iptables on") && fw.contains("ip6tables on");
         a.add(l, a.ui.item(on ? "Firewall is on" : "Firewall is not running", on ? "Other devices on your Wi-Fi cannot connect to this tablet, except for Android Auto and updates by FTP." : "Restart the tablet. If it stays like this, save a report.", null));
-        a.add(l, a.ui.item("Bluetooth is hidden", "Others can see the tablet only while Add a phone is open. Other pairing requests are refused.", null));
+        a.add(l, a.ui.item("Bluetooth is hidden", "Others can see the tablet only while Add a phone or Add a car is open. Other pairing requests are refused.", null));
         a.add(l, a.ui.item("Updates are checked", "Only updates signed with your key are accepted, and never an older version.", null));
         a.add(l, a.ui.item("Android security updates", "This Android has fixes up to " + Build.VERSION.SECURITY_PATCH + ". Do not add accounts or open web pages on it.", null));
         return a.ui.scroll(l);
