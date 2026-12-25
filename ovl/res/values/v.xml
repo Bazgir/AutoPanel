@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plugging in a phone connects at once, with no "Allow access to USB device?" -->
+    <bool name="config_disableUsbPermissionDialogs">true</bool>
+    <bool name="config_disableLockscreenByDefault">true</bool>
+    <bool name="config_allowAllRotations">true</bool>
+</resources>

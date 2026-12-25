@@ -1,0 +1,20 @@
+# The signing key: whoever has it can update the tablet. Never commit it.
+*.keystore
+*.jks
+# Built or downloaded
+*.apk
+*.img
+*.patch
+*.part?
+*.jar
+/autopanel-*.apu
+ap/build/
+ap/*.apu
+ap/autopanel-latest.json
+link/x/
+link/w/
+link/m/
+link/cls/
+# Reports can hold phone names and Bluetooth addresses; the backup holds the tablet's IMEI
+*report*.txt
+backup/
