@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="se.autopanel" android:versionCode="12" android:versionName="3.5">
+    package="se.autopanel" android:versionCode="13" android:versionName="3.6">
     <!-- 28 on purpose: from 29 Android stops apps from switching Wi-Fi and joining networks. -->
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="28" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

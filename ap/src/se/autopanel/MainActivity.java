@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
         ui = new Ui(this, isDark());
         files = new Files(this);
         setup = new Setup(this);
+        car = new CarSound(this); // the first page already asks it which devices are cars
         page = comeBack;
         comeBack = HOME;
         final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
@@ -143,7 +144,6 @@ public class MainActivity extends Activity {
         registerReceiver(pairing, pair);
         alwaysOn = true;
         me = this;
-        car = new CarSound(this);
         if (prefs.getBoolean("asleep", false)) {
             applying = true; // CarPower says when the car is on; without it, carry on by ourselves
             handler.postDelayed(new Runnable() { @Override public void run() { if (applying && !prefs.getBoolean("asleep", false)) carStarted(); } }, 45000);
